@@ -185,11 +185,16 @@
                     </div>
 
                     <!-- ================= أزرار التحكم للمستخدم الحالي فقط ================= -->
-                    <div id="currentUserControls" class="flex items-center gap-3 mt-6 w-full max-w-xs hidden">
+                    <div id="currentUserControls" class="flex flex-col gap-3 mt-6 w-full max-w-xs hidden">
                         <!-- زر تعديل الملف الشخصي الفخم -->
-                        <button onclick="openEditProfileModal()" class="flex-1 py-3 px-4 bg-neutral-900 text-white rounded-2xl font-bold text-xs hover:bg-neutral-800 active:scale-95 transition-all shadow-md flex items-center justify-center gap-2">
+                        <button onclick="openEditProfileModal()" class="w-full py-3 px-4 bg-neutral-900 text-white rounded-2xl font-bold text-xs hover:bg-neutral-800 active:scale-95 transition-all shadow-md flex items-center justify-center gap-2">
                             <i data-lucide="edit-3" class="w-4 h-4"></i>
                             <span>تعديل الملف الشخصي</span>
+                        </button>
+                        <!-- زر تسجيل الخروج -->
+                        <button onclick="logout()" class="w-full py-3 px-4 bg-red-50 text-red-600 rounded-2xl font-bold text-xs hover:bg-red-100 active:scale-95 transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                            <span>تسجيل الخروج</span>
                         </button>
                     </div>
 

@@ -1,4 +1,5 @@
-import { db, storage, rtdb } from './firebase-config.js';
+import { db, storage, rtdb, auth, googleProvider } from './firebase-config.js';
+import { signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 // ================= Data Management ================= 
 const defaultUsers = {
@@ -101,22 +102,75 @@ function saveDataToStorage() {
 }
 
 // ================= محاكاة تسجيل الدخول وعرض المنصة ================= 
-function simulateLogin(provider) {
-    showToast(`مرحباً بك! جاري تسجيل الدخول عبر ${provider}...`);
-    
-    // تأثير حركي ناعم للخروج من صفحة تسجيل الدخول
-    const loginEl = document.getElementById('loginView');
-    loginEl.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
-    
-    setTimeout(() => {
-        loginEl.classList.add('hidden');
+async function simulateLogin(provider) {
+    if (provider === 'Google') {
+        try {
+            const result = await signInWithPopup(auth, googleProvider);
+            const user = result.user;
+            
+            // تحديث بيانات المستخدم الحالي
+            users.currentUser = {
+                id: user.uid,
+                name: user.displayName,
+                avatar: user.photoURL,
+                email: user.email,
+                isVerified: false,
+                isOnline: true,
+                lastAvatarUpdate: 0
+            };
+            
+            saveDataToStorage();
+            showToast(`مرحباً بك ${user.displayName}!`);
+            
+            // إخفاء صفحة تسجيل الدخول وإظهار المنصة
+            const loginEl = document.getElementById('loginView');
+            loginEl.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+            
+            setTimeout(() => {
+                loginEl.classList.add('hidden');
+                document.getElementById('mainHeader').classList.remove('hidden');
+                document.getElementById('mainContentArea').classList.remove('hidden');
+                showView('feed');
+            }, 300);
+            
+        } catch (error) {
+            console.error("Error during Google login:", error);
+            showToast("فشل تسجيل الدخول: " + error.message);
+        }
+    } else {
+        showToast("عذراً، تسجيل الدخول عبر " + provider + " غير مفعل حالياً.");
+    }
+}
+
+// مراقبة حالة تسجيل الدخول
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        // المستخدم مسجل دخوله بالفعل
+        users.currentUser = {
+            id: user.uid,
+            name: user.displayName,
+            avatar: user.photoURL,
+            email: user.email,
+            isVerified: users[user.uid]?.isVerified || false,
+            hasGoldBadge: users[user.uid]?.hasGoldBadge || false,
+            isOnline: true,
+            lastAvatarUpdate: users[user.uid]?.lastAvatarUpdate || 0
+        };
         
-        // إظهار المحتويات الرئيسية والشريط العلوي الثابت
+        const loginEl = document.getElementById('loginView');
+        loginEl.classList.add('hidden');
         document.getElementById('mainHeader').classList.remove('hidden');
         document.getElementById('mainContentArea').classList.remove('hidden');
-        
         showView('feed');
-    }, 300);
+    }
+});
+
+function logout() {
+    signOut(auth).then(() => {
+        location.reload();
+    }).catch((error) => {
+        showToast("خطأ في تسجيل الخروج");
+    });
 }
 
 // ================= تبديل الصفحات بمرونة ================= 
@@ -747,9 +801,47 @@ function viewFullImage(imageUrl) {
     showToast("عرض الصورة بحجم كامل (في تطبيق حقيقي)");
 }
 
+// تصدير الدوال إلى نافذة المتصفح لتكون متاحة في HTML
+window.simulateLogin = simulateLogin;
+window.showView = showView;
+window.toggleSearchBar = toggleSearchBar;
+window.filterPosts = filterPosts;
+window.showProfileView = showProfileView;
+window.showMyProfile = showMyProfile;
+window.toggleLike = toggleLike;
+window.handleImageSelection = handleImageSelection;
+window.clearSelectedImage = clearSelectedImage;
+window.publishNewPost = publishNewPost;
+window.toggleCommentsModal = toggleCommentsModal;
+window.openCommentsModal = openCommentsModal;
+window.submitNewComment = submitNewComment;
+window.openFullPageChat = openFullPageChat;
+window.exitChatView = exitChatView;
+window.sendChatMessage = sendChatMessage;
+window.handleChatEnter = handleChatEnter;
+window.toggleEditProfileModal = toggleEditProfileModal;
+window.openEditProfileModal = openEditProfileModal;
+window.handleAvatarSelection = handleAvatarSelection;
+window.saveProfileChanges = saveProfileChanges;
+window.resetAvatarTimer = resetAvatarTimer;
+window.reportUserAction = reportUserAction;
+window.requestVerification = requestVerification;
+window.viewFullImage = viewFullImage;
+window.openFaceVerificationModal = openFaceVerificationModal;
+window.closeFaceVerificationModal = closeFaceVerificationModal;
+window.submitFaceVerification = submitFaceVerification;
+window.logout = logout;
+
 // ================= تهيئة التطبيق ================= 
 document.addEventListener('DOMContentLoaded', function() {
     lucide.createIcons();
+    // التحقق من حالة التوثيق عند التحميل
+    if (users.currentUser) {
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('mainHeader').classList.remove('hidden');
+        document.getElementById('mainContentArea').classList.remove('hidden');
+        showView('feed');
+    }
 });
 
 
