@@ -1,0 +1,432 @@
+/* ================= Global Styles ================= */
+body {
+    font-family: 'Tajawal', sans-serif;
+    background-color: #f2f2f2;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+    overflow-x: hidden;
+    height: 100%;
+}
+
+/* ================= Scrollbar Styling ================= */
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f2f2f2;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #d4d4d4;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #a3a3a3;
+}
+
+/* ================= View Transitions ================= */
+.view-transition {
+    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ================= Glass Header ================= */
+.glass-header {
+    background-color: rgba(250, 250, 250, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+/* ================= Login Page Improvements ================= */
+#loginView {
+    animation: fadeIn 0.5s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* ================= Button Hover Effects ================= */
+button {
+    outline: none;
+}
+
+button:active {
+    transform: scale(0.95);
+}
+
+/* ================= Profile Avatar Circle ================= */
+.profile-avatar-circle {
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 5px solid white;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* ================= Post Card Hover Effects ================= */
+article {
+    transition: all 0.2s ease-out;
+}
+
+article:hover {
+    background-color: #fafafa;
+}
+
+/* ================= Image Hover Effects ================= */
+img.post-image {
+    transition: transform 0.3s ease-out;
+}
+
+img.post-image:hover {
+    transform: scale(1.02);
+}
+
+/* ================= Comment Avatar Click ================= */
+.comment-avatar {
+    cursor: pointer;
+    transition: all 0.2s ease-out;
+}
+
+.comment-avatar:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
+}
+
+/* ================= Modal Animations ================= */
+#commentsModal,
+#editProfileModal {
+    animation: fadeInBackdrop 0.3s ease-out;
+}
+
+@keyframes fadeInBackdrop {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+#commentsModal > div,
+#editProfileModal > div {
+    animation: slideUpModal 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideUpModal {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+/* ================= Floating Action Button ================= */
+#floatingActionButton {
+    animation: fadeIn 0.4s ease-out;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+#floatingActionButton:hover {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* ================= Toast Notification ================= */
+#toastNotification {
+    animation: slideDown 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideDown {
+    from {
+        transform: translate(-50%, -20px);
+        opacity: 0;
+    }
+    to {
+        transform: translate(-50%, 0);
+        opacity: 1;
+    }
+}
+
+/* ================= Search Bar Animation ================= */
+#searchDropdown {
+    animation: slideDown 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ================= Status Dot Animation ================= */
+.animate-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+/* ================= Text Selection ================= */
+::selection {
+    background-color: #e5e5e5;
+    color: #111111;
+}
+
+::-moz-selection {
+    background-color: #e5e5e5;
+    color: #111111;
+}
+
+/* ================= Input Focus States ================= */
+input:focus,
+textarea:focus {
+    outline: none;
+    border-color: #737373;
+}
+
+/* ================= Responsive Adjustments ================= */
+@media (max-width: 480px) {
+    #appContainer {
+        border-x: none;
+    }
+    
+    .text-3\.5xl {
+        font-size: 1.875rem;
+    }
+}
+
+/* ================= Dark Mode Support (Optional) ================= */
+@media (prefers-color-scheme: dark) {
+    body {
+        background-color: #1a1a1a;
+    }
+}
+
+/* ================= Accessibility Improvements ================= */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ================= Print Styles ================= */
+@media print {
+    #mainHeader,
+    #floatingActionButton,
+    #toastNotification {
+        display: none;
+    }
+}
+
+/* ================= Fix for First Post Coverage ================= */
+#mainContentArea {
+    padding-top: 88px; /* Increased from 72px to prevent first post coverage */
+}
+
+/* ================= Comment User Avatar Click Fix ================= */
+.comment-user-avatar {
+    cursor: pointer;
+    transition: all 0.2s ease-out;
+    user-select: none;
+}
+
+.comment-user-avatar:active {
+    transform: scale(0.95);
+}
+
+.comment-user-avatar:hover {
+    filter: brightness(1.1);
+}
+
+/* ================= Profile View Adjustments ================= */
+#profileView {
+    overflow-y: auto;
+    padding-bottom: 20px;
+}
+
+/* ================= Create Post View ================= */
+#createPostView textarea {
+    font-family: 'Tajawal', sans-serif;
+}
+
+/* ================= Chat View Styles ================= */
+#chatMessagesArea {
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-message {
+    animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ================= Loading States ================= */
+.loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/* ================= Disabled States ================= */
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ================= Link Styles ================= */
+a {
+    color: #111111;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* ================= Tag Styles ================= */
+.tag {
+    display: inline-block;
+    padding: 0.25rem 0.625rem;
+    background-color: #f2f2f2;
+    border-radius: 1rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: #737373;
+    cursor: pointer;
+    transition: all 0.2s ease-out;
+}
+
+.tag:hover {
+    background-color: #e5e5e5;
+    color: #111111;
+}
+
+/* ================= Verified Badge Animation ================= */
+.verified-badge {
+    animation: scaleIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes scaleIn {
+    from {
+        transform: scale(0);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* ================= Like Button Animation ================= */
+.like-button {
+    transition: all 0.2s ease-out;
+}
+
+.like-button.liked {
+    color: #111111;
+}
+
+.like-button.liked i {
+    animation: heartBeat 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes heartBeat {
+    0% {
+        transform: scale(1);
+    }
+    25% {
+        transform: scale(1.3);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+    75% {
+        transform: scale(1.2);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* ================= Smooth Scroll Behavior ================= */
+html {
+    scroll-behavior: smooth;
+}
+
+/* ================= Focus Visible for Accessibility ================= */
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid #737373;
+    outline-offset: 2px;
+}
+
+/* ================= Image Optimization ================= */
+img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* ================= Textarea Auto-resize ================= */
+textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+/* ================= Flex Container Optimization ================= */
+.flex-col {
+    display: flex;
+    flex-direction: column;
+}
+
+.flex-row {
+    display: flex;
+    flex-direction: row;
+}
+
+/* ================= Z-index Management ================= */
+/* Header: z-40 */
+/* Search Dropdown: z-35 */
+/* FAB: z-30 */
+/* Modal Backdrop: z-40 */
+/* Modal Content: z-41 (implicit) */
+/* Toast: z-50 */
+/* Login View: z-50 */
+
+/* ================= Performance Optimizations ================= */
+* {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* ================= Custom Scrollbar for Mobile ================= */
+@supports (scrollbar-width: thin) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: #d4d4d4 #f2f2f2;
+    }
+}
