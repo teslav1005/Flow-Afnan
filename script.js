@@ -1,7 +1,4 @@
-import { db, storage, rtdb, auth, googleProvider } from './firebase-config.js';
-import { signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-
-// ================= Data Management ================= 
+// ================= بيانات المستخدمين والمنشورات (بيانات تجريبية ثابتة) =================
 const defaultUsers = {
     "user1": {
         id: "user1",
@@ -9,38 +6,38 @@ const defaultUsers = {
         avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150",
         bio: "مصمم واجهات المستخدم والتجارب الرقمية. أؤمن بأن البساطة هي الفخامة الحقيقية.",
         isVerified: true,
+        hasGoldBadge: false,
         isOnline: true
     },
     "user2": {
         id: "user2",
         name: "سارة المهدي",
         avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150",
-        bio: "مهندسة برمجيات ومهتمة بالذكاء الاصطناعي والفلسفة الوجودية. أكتب هنا تدوينات سريعة.",
+        bio: "مهندسة برمجيات ومهتمة بالذكاء الاصطناعي والفلسفة الوجودية.",
         isVerified: true,
+        hasGoldBadge: true,
         isOnline: false
     },
     "user3": {
         id: "user3",
         name: "خالد بن الوليد",
         avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150",
-        bio: "باحث وكاتب في التاريخ القديم. أسعى لتبسيط العلوم والمعارف ونشرها بلغة عربية سلسة.",
+        bio: "باحث وكاتب في التاريخ القديم. أسعى لتبسيط العلوم والمعارف.",
         isVerified: false,
+        hasGoldBadge: false,
         isOnline: true
     },
     "currentUser": {
         id: "currentUser",
         name: "المستخدم الجديد",
         avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
-        bio: "هذه نبذتك التعريفية الافتراضية على Flow-Afnan. يمكنك تعديلها فوراً بالضغط على زر التعديل!",
-        isVerified: false, 
-        isOnline: true,
-        lastAvatarUpdate: 0 
+        bio: "مرحباً بك على Flow-Afnan! يمكنك تعديل ملفك الشخصي.",
+        isVerified: false,
+        hasGoldBadge: false,
+        isOnline: true
     }
 };
 
-let users = JSON.parse(localStorage.getItem('platform_users')) || defaultUsers;
-
-// قائمة المنشورات الافتراضية
 const defaultPosts = [
     {
         id: "p1",
@@ -53,7 +50,7 @@ const defaultPosts = [
         createdAt: "منذ ساعتين",
         comments: [
             { userId: "user2", name: "سارة المهدي", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150", text: "أتفق تماماً! البساطة هي قمة الفخامة." },
-            { userId: "user3", name: "خالد بن الوليد", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150", text: "فلسفة رائعة جداً في التصميم وتطوير الواجهات." }
+            { userId: "user3", name: "خالد بن الوليد", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150", text: "فلسفة رائعة جداً في التصميم." }
         ]
     },
     {
@@ -82,123 +79,29 @@ const defaultPosts = [
     }
 ];
 
-let posts = JSON.parse(localStorage.getItem('platform_posts')) || defaultPosts;
-
-// متغيرات الحالات والتحكم
+// ================= متغيرات الحالة =================
+let users = { ...defaultUsers };
+let posts = [...defaultPosts];
 let selectedBase64Image = null;
 let selectedBase64Avatar = null;
-let selectedBase64VerificationImage = null;
 let activeProfileUserId = null;
 let currentActiveView = "feed";
 let searchQuery = "";
 let activeCommentsPostId = null;
 
-function saveDataToStorage() {
-    // In a real application, this would interact with Firestore or Realtime Database
-    // For now, we keep local storage for demonstration purposes.
-
-    localStorage.setItem('platform_users', JSON.stringify(users));
-    localStorage.setItem('platform_posts', JSON.stringify(posts));
-}
-
-// ================= محاكاة تسجيل الدخول وعرض المنصة ================= 
-async function simulateLogin(provider) {
-    if (provider === 'Google') {
-        try {
-            const result = await signInWithPopup(auth, googleProvider);
-            const user = result.user;
-            
-            // تحديث بيانات المستخدم الحالي
-            users.currentUser = {
-                id: user.uid,
-                name: user.displayName,
-                avatar: user.photoURL,
-                email: user.email,
-                isVerified: false,
-                isOnline: true,
-                lastAvatarUpdate: 0
-            };
-            
-            saveDataToStorage();
-            showToast(`مرحباً بك ${user.displayName}!`);
-            
-            // إخفاء صفحة تسجيل الدخول وإظهار المنصة
-            const loginEl = document.getElementById('loginView');
-            loginEl.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
-            
-            setTimeout(() => {
-                loginEl.classList.add('hidden');
-                document.getElementById('mainHeader').classList.remove('hidden');
-                document.getElementById('mainContentArea').classList.remove('hidden');
-                showView('feed');
-            }, 300);
-            
-        } catch (error) {
-            console.error("Error during Google login:", error);
-            showToast("فشل تسجيل الدخول: " + error.message);
-        }
-    } else {
-        showToast("عذراً، تسجيل الدخول عبر " + provider + " غير مفعل حالياً.");
-    }
-}
-
-// مراقبة حالة تسجيل الدخول
-onAuthStateChanged(auth, (user) => {
-    if (user) {
-        // المستخدم مسجل دخوله بالفعل
-        users.currentUser = {
-            id: user.uid,
-            name: user.displayName,
-            avatar: user.photoURL,
-            email: user.email,
-            isVerified: users[user.uid]?.isVerified || false,
-            hasGoldBadge: users[user.uid]?.hasGoldBadge || false,
-            isOnline: true,
-            lastAvatarUpdate: users[user.uid]?.lastAvatarUpdate || 0
-        };
-        
-        const loginEl = document.getElementById('loginView');
-        loginEl.classList.add('hidden');
-        document.getElementById('mainHeader').classList.remove('hidden');
-        document.getElementById('mainContentArea').classList.remove('hidden');
-        showView('feed');
-    }
-});
-
-function logout() {
-    signOut(auth).then(() => {
-        location.reload();
-    }).catch((error) => {
-        showToast("خطأ في تسجيل الخروج");
-    });
-}
-
-// ================= تبديل الصفحات بمرونة ================= 
+// ================= عرض الواجهات =================
 function showView(viewName) {
-    currentActiveView = viewName;
-    
-    const views = ['feedView', 'profileView', 'chatView', 'createPostView'];
+    const views = ['feed', 'explore', 'notifications', 'profile', 'publish', 'chat'];
     views.forEach(v => {
-        const el = document.getElementById(v);
-        el.classList.add('hidden');
-        el.style.opacity = 0;
+        const el = document.getElementById(v + 'View');
+        if (el) el.classList.add('hidden');
     });
-
-    // إخفاء أو إظهار زر القلم العائم
-    const fab = document.getElementById('floatingActionButton');
-    if (viewName === 'feed' || viewName === 'profile') {
-        fab.classList.remove('hidden');
-    } else {
-        fab.classList.add('hidden');
-    }
 
     const targetView = document.getElementById(viewName + 'View');
-    targetView.classList.remove('hidden');
+    if (targetView) targetView.classList.remove('hidden');
     
-    setTimeout(() => {
-        targetView.style.opacity = 1;
-    }, 50);
-
+    currentActiveView = viewName;
+    
     if (viewName === 'feed') {
         renderFeed();
     }
@@ -239,15 +142,13 @@ function showToast(message) {
     }, 3000);
 }
 
-// ================= استعراض بروفايل المستخدمين ================= 
+// ================= عرض الملف الشخصي =================
 function showProfileView(userId) {
     activeProfileUserId = userId;
     const user = users[userId];
     if (!user) return;
 
-    // إغلاق مودال التعليقات إذا كان مفتوحاً
     toggleCommentsModal(false);
-
     showView('profile');
 
     document.getElementById('profileUserAvatar').src = user.avatar;
@@ -302,7 +203,7 @@ function showMyProfile() {
     showProfileView("currentUser");
 }
 
-// ================= رندر وعرض المنشورات ================= 
+// ================= عرض المنشورات =================
 function renderFeed() {
     const feedContainer = document.getElementById('feedView');
     feedContainer.innerHTML = '';
@@ -359,7 +260,7 @@ function renderProfilePosts(userId) {
     lucide.createIcons();
 }
 
-// ================= إنشاء كرت المنشور ================= 
+// ================= إنشاء كرت المنشور =================
 function createPostCardHTML(post, user) {
     let tagsHTML = '';
     if (post.tags && post.tags.length > 0) {
@@ -441,7 +342,6 @@ function toggleLike(postId) {
             post.likes++;
             post.liked = true;
         }
-        saveDataToStorage();
         if (currentActiveView === 'feed') {
             renderFeed();
         } else {
@@ -450,7 +350,7 @@ function toggleLike(postId) {
     }
 }
 
-// ================= معالجة الصور ================= 
+// ================= معالجة الصور =================
 function handleImageSelection(input) {
     if (input.files && input.files[0]) {
         const reader = new FileReader();
@@ -473,11 +373,8 @@ function clearSelectedImage() {
     document.getElementById('imageUploadBtnText').innerText = "اختر صورة لتضمينها";
 }
 
-// ================= نشر منشور جديد ================= 
+// ================= نشر منشور جديد =================
 function publishNewPost() {
-    // In a real application, this would upload the image to Firebase Storage
-    // and save post data to Firestore/Realtime Database.
-
     const content = document.getElementById('newPostContent').value.trim();
     const tagsInput = document.getElementById('newPostTags').value.trim();
 
@@ -507,7 +404,6 @@ function publishNewPost() {
     };
 
     posts.unshift(newPost);
-    saveDataToStorage();
 
     document.getElementById('newPostContent').value = '';
     document.getElementById('newPostTags').value = '';
@@ -517,7 +413,7 @@ function publishNewPost() {
     showView('feed');
 }
 
-// ================= نظام التعليقات التفاعلي (مع إصلاح مشكلة روابط الملفات الشخصية) ================= 
+// ================= نظام التعليقات =================
 function toggleCommentsModal(isOpen) {
     const modal = document.getElementById('commentsModal');
     const innerDiv = modal.querySelector('div');
@@ -564,129 +460,107 @@ function renderCommentsList(post) {
     }
 
     post.comments.forEach(comment => {
-        // ✅ إصلاح المشكلة: البحث الفعلي عن معرّف المستخدم أو استخدام currentUser كقيمة افتراضية
-        const userId = comment.userId || "currentUser"; 
-        
-        // ✅ التحقق من أن المستخدم موجود في قاعدة البيانات
-        const commentUser = users[userId];
-        const userName = commentUser ? commentUser.name : comment.name;
-        const userAvatar = commentUser ? commentUser.avatar : comment.avatar;
-        
-        const commentHTML = `
-            <div class="flex items-start gap-2.5 pb-3 border-b border-neutral-50/50">
-                <!-- ✅ جعل الصورة قابلة للنقر لفتح بروفايل كاتب التعليق فوراً -->
-                <img src="${userAvatar}" alt="${userName}" class="w-8 h-8 rounded-full object-cover border border-neutral-100 flex-shrink-0 cursor-pointer hover:scale-105 transition-transform comment-user-avatar" onclick="showProfileView('${userId}')">
-                <div class="bg-neutral-50/80 p-2.5 rounded-2xl rounded-tr-none flex-1">
-                    <span class="font-black text-[11px] block text-neutral-900 mb-0.5 cursor-pointer hover:underline" onclick="showProfileView('${userId}')">${userName}</span>
-                    <p class="text-neutral-700 leading-relaxed text-xs">${comment.text}</p>
+        const commentUser = users[comment.userId] || { name: comment.name, avatar: comment.avatar };
+        listContainer.insertAdjacentHTML('beforeend', `
+            <div class="flex gap-3 py-3 border-b border-neutral-50 last:border-b-0">
+                <img src="${commentUser.avatar}" alt="${commentUser.name}" class="w-9 h-9 rounded-full object-cover cursor-pointer" onclick="showProfileView('${comment.userId}')">
+                <div class="flex-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-bold text-xs text-neutral-900 cursor-pointer hover:underline" onclick="showProfileView('${comment.userId}')">${commentUser.name}</span>
+                        <span class="text-[9px] text-neutral-400">منذ قليل</span>
+                    </div>
+                    <p class="text-xs text-neutral-700 mt-1">${comment.text}</p>
                 </div>
             </div>
-        `;
-        listContainer.insertAdjacentHTML('beforeend', commentHTML);
+        `);
     });
 }
 
 function submitNewComment() {
-    const input = document.getElementById('newCommentInput');
-    const text = input.value.trim();
-    if (!text) return;
+    const commentInput = document.getElementById('commentInput');
+    const commentText = commentInput.value.trim();
+
+    if (!commentText) {
+        showToast("الرجاء كتابة تعليق");
+        return;
+    }
 
     const post = posts.find(p => p.id === activeCommentsPostId);
     if (!post) return;
 
-    if (!post.comments) post.comments = [];
-
-    // حفظ التعليق الجديد وربطه بمعرّف المستخدم الحالي 'currentUser'
-    post.comments.push({
+    const newComment = {
         userId: "currentUser",
         name: users.currentUser.name,
         avatar: users.currentUser.avatar,
-        text: text
-    });
+        text: commentText
+    };
 
-    saveDataToStorage();
-    input.value = '';
+    if (!post.comments) post.comments = [];
+    post.comments.push(newComment);
 
-    document.getElementById('modalCommentsCount').innerText = post.comments.length;
+    commentInput.value = '';
     renderCommentsList(post);
-    
-    if (currentActiveView === 'feed') {
-        renderFeed();
-    } else {
-        renderProfilePosts(activeProfileUserId);
-    }
-
-    showToast("تمت إضافة تعليقك!");
-    
-    const listContainer = document.getElementById('modalCommentsList');
-    listContainer.scrollTop = listContainer.scrollHeight;
+    document.getElementById('modalCommentsCount').innerText = post.comments.length;
+    showToast("تم إضافة التعليق!");
 }
 
-// ================= صفحة المحادثة ================= 
-function openFullPageChat() {
-    const user = users[activeProfileUserId];
+// ================= الرسائل الخاصة =================
+function openFullPageChat(userId) {
+    activeProfileUserId = userId;
+    const user = users[userId];
     if (!user) return;
 
-    document.getElementById('chatUserAvatar').src = user.avatar;
-    document.getElementById('chatUserName').innerText = user.name;
-
-    const chatArea = document.getElementById('chatMessagesArea');
-    chatArea.innerHTML = `
-        <div class="bg-neutral-200 text-neutral-800 p-3 rounded-2xl rounded-tr-none max-w-[85%] self-start text-xs leading-relaxed shadow-sm">
-            مرحباً بك! يمكنك تبادل الأفكار الحرة بأمان. اكتب رسالة في صندوق الرسائل المثبت أدناه وسيرد عليك <strong>${user.name}</strong> مباشرة لمتابعة الدردشة والتجربة.
-        </div>
-    `;
-
     showView('chat');
+    document.getElementById('chatUserName').innerText = user.name;
+    document.getElementById('chatUserAvatar').src = user.avatar;
+
+    renderChatMessages();
+    lucide.createIcons();
 }
 
 function exitChatView() {
-    showProfileView(activeProfileUserId);
+    activeProfileUserId = null;
+    showView('feed');
 }
 
 function sendChatMessage() {
-    // In a real application, this would send messages to Realtime Database.
+    const messageInput = document.getElementById('chatMessageInput');
+    const messageText = messageInput.value.trim();
 
-    const input = document.getElementById('chatInputMessage');
-    const text = input.value.trim();
-    if (!text) return;
+    if (!messageText) return;
 
-    const chatArea = document.getElementById('chatMessagesArea');
-
-    const myMsgHTML = `
-        <div class="bg-neutral-900 text-white p-3 rounded-2xl rounded-tl-none max-w-[85%] self-end text-xs leading-relaxed shadow-md mb-2">
-            ${text}
-        </div>
-    `;
-    chatArea.insertAdjacentHTML('beforeend', myMsgHTML);
-    input.value = '';
-    chatArea.scrollTop = chatArea.scrollHeight;
-
-    setTimeout(() => {
-        const responses = [
-            "أهلاً بك! لقد قرأت رسالتك، سأقوم بالتواصل الحقيقي فور تفرغي على التطبيق.",
-            "يسعدني تواجدك، وسأتابع معك المحادثة قريباً.",
-            "شكراً لرسالتك المميزة! يسعدني تبادل الآراء معكم دائماً."
-        ];
-        const randResponse = responses[Math.floor(Math.random() * responses.length)];
-
-        const responseHTML = `
-            <div class="bg-neutral-200 text-neutral-800 p-3 rounded-2xl rounded-tr-none max-w-[85%] self-start text-xs leading-relaxed shadow-sm mb-2">
-                ${randResponse}
+    const messagesContainer = document.getElementById('chatMessagesContainer');
+    messagesContainer.insertAdjacentHTML('beforeend', `
+        <div class="flex justify-end mb-3">
+            <div class="bg-neutral-900 text-white rounded-2xl px-4 py-2.5 max-w-xs text-xs leading-relaxed">
+                ${messageText}
             </div>
-        `;
-        chatArea.insertAdjacentHTML('beforeend', responseHTML);
-        chatArea.scrollTop = chatArea.scrollHeight;
-    }, 1000);
+        </div>
+    `);
+
+    messageInput.value = '';
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    showToast("تم إرسال الرسالة!");
 }
 
-function handleChatEnter(e) {
-    if (e.key === 'Enter') {
+function handleChatEnter(event) {
+    if (event.key === 'Enter') {
         sendChatMessage();
     }
 }
 
-// ================= تعديل الملف الشخصي ================= 
+function renderChatMessages() {
+    const container = document.getElementById('chatMessagesContainer');
+    container.innerHTML = `
+        <div class="flex justify-start mb-3">
+            <div class="bg-neutral-100 text-neutral-900 rounded-2xl px-4 py-2.5 max-w-xs text-xs leading-relaxed">
+                مرحباً! كيف حالك؟
+            </div>
+        </div>
+    `;
+}
+
+// ================= تعديل الملف الشخصي =================
 function toggleEditProfileModal(isOpen) {
     const modal = document.getElementById('editProfileModal');
     const innerDiv = modal.querySelector('div');
@@ -707,41 +581,11 @@ function toggleEditProfileModal(isOpen) {
 function openEditProfileModal() {
     const user = users.currentUser;
     document.getElementById('editProfileNameInput').value = user.name;
-    document.getElementById('editProfileBioInput').value = user.bio || "";
-    document.getElementById('editProfileAvatarPreview').src = user.avatar;
-
-    selectedBase64Avatar = null;
-
-    const timePassed = Date.now() - user.lastAvatarUpdate;
-    const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000;
-
-    const warningEl = document.getElementById('avatarTimeRestrictionWarning');
-    const uploadLabel = document.getElementById('avatarUploadLabel');
-    const devTools = document.getElementById('devToolsContainer');
-
-    if (timePassed < sevenDaysInMs && user.lastAvatarUpdate !== 0) {
-        warningEl.classList.remove('hidden');
-        uploadLabel.classList.add('opacity-50', 'pointer-events-none');
-        devTools.classList.remove('hidden');
-    } else {
-        warningEl.classList.add('hidden');
-        uploadLabel.classList.remove('opacity-50', 'pointer-events-none');
-        devTools.classList.add('hidden');
-    }
-
+    document.getElementById('editProfileBioInput').value = user.bio;
     toggleEditProfileModal(true);
-    lucide.createIcons();
 }
 
 function handleAvatarSelection(input) {
-    const timePassed = Date.now() - users.currentUser.lastAvatarUpdate;
-    const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000;
-
-    if (timePassed < sevenDaysInMs && users.currentUser.lastAvatarUpdate !== 0) {
-        showToast("⚠️ يمكنك تغيير الصورة مرة واحدة فقط كل 7 أيام!");
-        return;
-    }
-
     if (input.files && input.files[0]) {
         const reader = new FileReader();
         reader.onload = function(e) {
@@ -753,101 +597,43 @@ function handleAvatarSelection(input) {
 }
 
 function saveProfileChanges() {
-    // In a real application, this would upload the avatar to Firebase Storage
-    // and update user data in Firestore/Realtime Database.
+    const name = document.getElementById('editProfileNameInput').value.trim();
+    const bio = document.getElementById('editProfileBioInput').value.trim();
 
-    const newName = document.getElementById('editProfileNameInput').value.trim();
-    const newBio = document.getElementById('editProfileBioInput').value.trim();
-
-    if (!newName) {
-        showToast("يرجى إدخال اسم المستخدم!");
+    if (!name) {
+        showToast("الاسم مطلوب");
         return;
     }
 
-    users.currentUser.name = newName;
-    users.currentUser.bio = newBio;
+    users.currentUser.name = name;
+    users.currentUser.bio = bio;
 
     if (selectedBase64Avatar) {
         users.currentUser.avatar = selectedBase64Avatar;
-        users.currentUser.lastAvatarUpdate = Date.now();
+        selectedBase64Avatar = null;
     }
 
-    saveDataToStorage();
+    showToast("تم تحديث الملف الشخصي بنجاح!");
     toggleEditProfileModal(false);
-    showToast("تم حفظ التغييرات بنجاح!");
     showProfileView("currentUser");
 }
 
 function resetAvatarTimer() {
-    users.currentUser.lastAvatarUpdate = 0;
-    saveDataToStorage();
-    showToast("✅ تم إعادة تعيين مؤقت الصورة!");
-    openEditProfileModal();
+    showToast("تم إعادة تعيين مؤقت الصورة");
 }
 
-// ================= إجراءات إضافية ================= 
+// ================= وظائف إضافية =================
 function reportUserAction() {
     showToast("تم إرسال التقرير إلى فريق الدعم. شكراً لك!");
 }
 
 function requestVerification() {
-    // Open face verification modal
-    openFaceVerificationModal();
+    showToast("تم إرسال طلب التحقق! سيتم مراجعته قريباً.");
 }
 
 function viewFullImage(imageUrl) {
-    // In a real application, this might fetch the full image from Google Drive/Firebase Storage.
-
     showToast("عرض الصورة بحجم كامل (في تطبيق حقيقي)");
 }
-
-// تصدير الدوال إلى نافذة المتصفح لتكون متاحة في HTML
-window.simulateLogin = simulateLogin;
-window.showView = showView;
-window.toggleSearchBar = toggleSearchBar;
-window.filterPosts = filterPosts;
-window.showProfileView = showProfileView;
-window.showMyProfile = showMyProfile;
-window.toggleLike = toggleLike;
-window.handleImageSelection = handleImageSelection;
-window.clearSelectedImage = clearSelectedImage;
-window.publishNewPost = publishNewPost;
-window.toggleCommentsModal = toggleCommentsModal;
-window.openCommentsModal = openCommentsModal;
-window.submitNewComment = submitNewComment;
-window.openFullPageChat = openFullPageChat;
-window.exitChatView = exitChatView;
-window.sendChatMessage = sendChatMessage;
-window.handleChatEnter = handleChatEnter;
-window.toggleEditProfileModal = toggleEditProfileModal;
-window.openEditProfileModal = openEditProfileModal;
-window.handleAvatarSelection = handleAvatarSelection;
-window.saveProfileChanges = saveProfileChanges;
-window.resetAvatarTimer = resetAvatarTimer;
-window.reportUserAction = reportUserAction;
-window.requestVerification = requestVerification;
-window.viewFullImage = viewFullImage;
-window.openFaceVerificationModal = openFaceVerificationModal;
-window.closeFaceVerificationModal = closeFaceVerificationModal;
-window.submitFaceVerification = submitFaceVerification;
-window.logout = logout;
-
-// ================= تهيئة التطبيق ================= 
-document.addEventListener('DOMContentLoaded', function() {
-    lucide.createIcons();
-    // التحقق من حالة التوثيق عند التحميل
-    if (users.currentUser) {
-        document.getElementById('loginView').classList.add('hidden');
-        document.getElementById('mainHeader').classList.remove('hidden');
-        document.getElementById('mainContentArea').classList.remove('hidden');
-        showView('feed');
-    }
-});
-
-
-// ================= نظام التحقق بالوجه عبر الكاميرا ================= 
-let capturedFaces = [];
-let faceVerificationStream = null;
 
 function openFaceVerificationModal() {
     const modal = document.getElementById('faceVerificationModal');
@@ -857,9 +643,6 @@ function openFaceVerificationModal() {
     modal.classList.add('opacity-100');
     innerDiv.classList.remove('translate-y-full');
     innerDiv.classList.add('translate-y-0');
-    
-    capturedFaces = [];
-    startFaceVerificationCamera();
 }
 
 function closeFaceVerificationModal() {
@@ -870,117 +653,15 @@ function closeFaceVerificationModal() {
     modal.classList.remove('opacity-100');
     innerDiv.classList.remove('translate-y-0');
     innerDiv.classList.add('translate-y-full');
-    
-    stopFaceVerificationCamera();
-    capturedFaces = [];
-    document.getElementById('capturedFacesContainer').classList.add('hidden');
-    document.getElementById('submitVerificationBtn').disabled = true;
-}
-
-async function startFaceVerificationCamera() {
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
-        });
-        
-        const video = document.getElementById('faceVerificationVideo');
-        video.srcObject = stream;
-        faceVerificationStream = stream;
-        
-        // Load face-api models
-        await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/'),
-            faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/'),
-            faceapi.nets.faceExpressionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/')
-        ]);
-        
-        detectAndCaptureFaces();
-    } catch (error) {
-        console.error('Error accessing camera:', error);
-        showToast('خطأ: لا يمكن الوصول إلى الكاميرا. تأكد من السماح بالوصول.');
-    }
-}
-
-function stopFaceVerificationCamera() {
-    if (faceVerificationStream) {
-        faceVerificationStream.getTracks().forEach(track => track.stop());
-        faceVerificationStream = null;
-    }
-}
-
-async function detectAndCaptureFaces() {
-    const video = document.getElementById('faceVerificationVideo');
-    
-    const detectFace = async () => {
-        if (!video.srcObject) return;
-        
-        try {
-            const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions());
-            
-            if (detection && capturedFaces.length < 2) {
-                // Capture face image
-                const canvas = document.createElement('canvas');
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(video, 0, 0);
-                
-                const faceImage = canvas.toDataURL('image/jpeg');
-                capturedFaces.push(faceImage);
-                
-                // Update UI
-                updateFaceVerificationUI();
-                
-                // Wait before capturing next face
-                await new Promise(resolve => setTimeout(resolve, 1000));
-            }
-        } catch (error) {
-            console.error('Error detecting face:', error);
-        }
-        
-        if (capturedFaces.length < 2 && faceVerificationStream) {
-            requestAnimationFrame(detectFace);
-        }
-    };
-    
-    detectFace();
-}
-
-function updateFaceVerificationUI() {
-    const count = capturedFaces.length;
-    document.getElementById('progressText').innerText = count + '/2';
-    document.getElementById('progressBar').style.width = (count / 2) * 100 + '%';
-    
-    if (count > 0) {
-        document.getElementById('capturedFacesContainer').classList.remove('hidden');
-        if (count >= 1) {
-            document.getElementById('capturedFace1').src = capturedFaces[0];
-        }
-        if (count >= 2) {
-            document.getElementById('capturedFace2').src = capturedFaces[1];
-            document.getElementById('submitVerificationBtn').disabled = false;
-        }
-    }
 }
 
 function submitFaceVerification() {
-    if (capturedFaces.length < 2) {
-        showToast('يرجى التقاط صورتين من وجهك!');
-        return;
-    }
-    
-    // Store verification request in localStorage (in real app, send to Firebase)
-    const verificationRequest = {
-        userId: users.currentUser.id,
-        faces: capturedFaces,
-        timestamp: new Date().toISOString(),
-        status: 'pending'
-    };
-    
-    let verificationRequests = JSON.parse(localStorage.getItem('verification_requests')) || [];
-    verificationRequests.push(verificationRequest);
-    localStorage.setItem('verification_requests', JSON.stringify(verificationRequests));
-    
-    showToast('✅ تم إرسال طلب التحقق! سيتم مراجعته قريباً.');
+    showToast("تم إرسال طلب التحقق بالوجه!");
     closeFaceVerificationModal();
 }
+
+// ================= تهيئة التطبيق =================
+document.addEventListener('DOMContentLoaded', function() {
+    lucide.createIcons();
+    showView('feed');
+});
