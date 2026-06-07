@@ -30,12 +30,10 @@ import {
 } from './firebase-service.js';
 
 // ================= متغيرات الحالة =================
-let users = {};
 let posts = [];
 let currentUser = null;
 let selectedBase64Image = null;
 let selectedBase64Avatar = null;
-let selectedBase64VerificationImage = null;
 let activeProfileUserId = null;
 let currentActiveView = "feed";
 let searchQuery = "";
@@ -50,11 +48,9 @@ async function simulateLogin(provider) {
             const result = await signInWithPopup(auth, googleProvider);
             const user = result.user;
             
-            // التحقق من وجود بيانات المستخدم
             let userProfile = await getUserProfile(user.uid);
             
             if (!userProfile) {
-                // إنشاء ملف شخصي جديد
                 await createUserProfile(user.uid, {
                     name: user.displayName || 'مستخدم جديد',
                     avatar: user.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
@@ -64,14 +60,12 @@ async function simulateLogin(provider) {
                 });
                 userProfile = await getUserProfile(user.uid);
             } else {
-                // تحديث حالة الاتصال
                 await updateUserProfile(user.uid, { isOnline: true });
             }
             
             currentUser = { id: user.uid, ...userProfile };
             showToast(`مرحباً بك ${user.displayName}!`);
             
-            // إخفاء صفحة تسجيل الدخول
             const loginEl = document.getElementById('loginView');
             loginEl.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
             
@@ -92,7 +86,6 @@ async function simulateLogin(provider) {
     }
 }
 
-// مراقبة حالة تسجيل الدخول
 onAuthStateChanged(auth, async (user) => {
     if (user) {
         try {
@@ -122,301 +115,172 @@ async function logout() {
         location.reload();
     } catch (error) {
         console.error("Error logging out:", error);
-        showToast("خطأ في تسجيل الخروج");
     }
 }
 
-// ================= إدارة المنشورات =================
+// ================= إدارة الواجهة والمنشورات =================
 async function loadPosts() {
     try {
         posts = await getPosts();
         renderFeed();
     } catch (error) {
         console.error("Error loading posts:", error);
-        showToast("خطأ في تحميل المنشورات");
     }
 }
 
+function showView(viewName) {
+    const views = ['feed', 'explore', 'notifications', 'profile', 'publish', 'chat'];
+    views.forEach(v => {
+        const el = document.getElementById(v + 'View');
+        if (el) el.classList.add('hidden');
+    });
+
+    const targetView = document.getElementById(viewName + 'View');
+    if (targetView) targetView.classList.remove('hidden');
+    
+    currentActiveView = viewName;
+    if (viewName === 'feed') loadPosts();
+    
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    lucide.createIcons();
+}
+
+function renderFeed() {
+    const feedContainer = document.getElementById('feedView');
+    if (!feedContainer) return;
+    feedContainer.innerHTML = '';
+
+    let filtered = posts;
+    if (searchQuery) {
+        filtered = posts.filter(p => p.content.toLowerCase().includes(searchQuery));
+    }
+
+    if (filtered.length === 0) {
+        feedContainer.innerHTML = '<div class="text-center py-20 text-neutral-400"><p>لا توجد منشورات حالياً.</p></div>';
+        return;
+    }
+
+    filtered.forEach(post => {
+        feedContainer.insertAdjacentHTML('beforeend', createPostCardHTML(post));
+    });
+    lucide.createIcons();
+}
+
+function createPostCardHTML(post) {
+    const user = post.user || { name: 'مستخدم', avatar: 'https://via.placeholder.com/150' };
+    const isLiked = post.likes && currentUser && post.likes.includes(currentUser.id);
+    
+    let verifiedIcon = '';
+    if (user.hasGoldBadge) verifiedIcon = '<img src="gold_badge.png" class="w-4 h-4 inline-block">';
+    else if (user.isVerified) verifiedIcon = '<img src="blue_badge.png" class="w-4 h-4 inline-block">';
+
+    const imageHTML = post.imageUrl ? `
+        <div class="mt-3 overflow-hidden rounded-2xl bg-neutral-50 max-h-72">
+            <img src="${post.imageUrl}" class="w-full h-full object-cover max-h-72 cursor-pointer" onclick="viewFullImage('${post.imageUrl}')">
+        </div>` : '';
+
+    return `
+        <article class="bg-white border-b border-neutral-100 pb-5 pt-2 flex flex-col">
+            <div class="flex items-center justify-between px-4">
+                <div class="flex items-center gap-3">
+                    <img src="${user.avatar}" class="w-11 h-11 rounded-full object-cover cursor-pointer" onclick="showProfileView('${post.userId}')">
+                    <div>
+                        <div class="flex items-center gap-1 cursor-pointer" onclick="showProfileView('${post.userId}')">
+                            <span class="font-extrabold text-xs text-neutral-900">${user.name}</span>
+                            ${verifiedIcon}
+                        </div>
+                        <span class="text-[9px] text-neutral-400 font-semibold">منذ قليل</span>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-3 px-4 text-neutral-800 text-xs leading-relaxed whitespace-pre-line font-medium">${post.content}</div>
+            ${imageHTML}
+            <div class="flex items-center gap-6 mt-4 pt-1.5 px-4 text-neutral-500 border-t border-neutral-50">
+                <button onclick="toggleLike('${post.id}')" class="flex items-center gap-1.5 hover:text-neutral-900 transition-all">
+                    <i data-lucide="heart" class="w-4.5 h-4.5 ${isLiked ? 'fill-red-500 text-red-500' : ''}"></i>
+                    <span class="text-[11px] font-bold">${post.likesCount || 0}</span>
+                </button>
+                <button onclick="openCommentsModal('${post.id}')" class="flex items-center gap-1.5 hover:text-neutral-900 transition-all">
+                    <i data-lucide="message-circle" class="w-4.5 h-4.5"></i>
+                    <span class="text-[11px] font-bold">${post.commentsCount || 0}</span>
+                </button>
+            </div>
+        </article>
+    `;
+}
+
+// ================= التفاعل مع المنشورات =================
+async function toggleLike(postId) {
+    if (!currentUser) return showToast("يجب تسجيل الدخول");
+    try {
+        const post = posts.find(p => p.id === postId);
+        if (post.likes && post.likes.includes(currentUser.id)) {
+            await unlikePost(postId, currentUser.id);
+        } else {
+            await likePost(postId, currentUser.id);
+        }
+        loadPosts();
+    } catch (error) { console.error(error); }
+}
+
 async function publishNewPost() {
-    if (!currentUser) {
-        showToast("يجب تسجيل الدخول أولاً");
-        return;
-    }
-    
-    const postContent = document.getElementById('newPostInput').value.trim();
-    
-    if (!postContent && !selectedBase64Image) {
-        showToast("الرجاء كتابة نص أو إضافة صورة");
-        return;
-    }
+    const content = document.getElementById('newPostContent').value.trim();
+    if (!content && !selectedBase64Image) return showToast("اكتب شيئاً أولاً");
     
     try {
         let imageFile = null;
         if (selectedBase64Image) {
-            imageFile = base64ToFile(selectedBase64Image, 'post-image.jpg');
+            const res = await fetch(selectedBase64Image);
+            const blob = await res.blob();
+            imageFile = new File([blob], "post.jpg", { type: "image/jpeg" });
         }
         
-        const newPost = await createPost(currentUser.id, {
-            content: postContent
-        }, imageFile);
-        
-        posts.unshift(newPost);
-        renderFeed();
-        
-        document.getElementById('newPostInput').value = '';
+        await createPost(currentUser.id, { content }, imageFile);
+        document.getElementById('newPostContent').value = '';
         clearSelectedImage();
-        showToast("✅ تم نشر المنشور بنجاح!");
-        
-    } catch (error) {
-        console.error("Error publishing post:", error);
-        showToast("خطأ في نشر المنشور");
-    }
+        showToast("تم النشر بنجاح!");
+        showView('feed');
+    } catch (error) { console.error(error); }
 }
 
-async function toggleLike(postId) {
-    if (!currentUser) {
-        showToast("يجب تسجيل الدخول أولاً");
-        return;
-    }
-    
-    try {
-        const post = posts.find(p => p.id === postId);
-        if (!post) return;
-        
-        if (post.likes && post.likes.includes(currentUser.id)) {
-            await unlikePost(postId, currentUser.id);
-            post.likes = post.likes.filter(id => id !== currentUser.id);
-            post.likesCount = (post.likesCount || 1) - 1;
-        } else {
-            await likePost(postId, currentUser.id);
-            post.likes = post.likes || [];
-            post.likes.push(currentUser.id);
-            post.likesCount = (post.likesCount || 0) + 1;
-        }
-        
-        renderFeed();
-    } catch (error) {
-        console.error("Error toggling like:", error);
-        showToast("خطأ في تحديث الإعجاب");
-    }
-}
-
-// ================= إدارة التعليقات =================
-async function submitNewComment() {
-    if (!currentUser) {
-        showToast("يجب تسجيل الدخول أولاً");
-        return;
-    }
-    
-    const commentInput = document.getElementById('commentInput');
-    const commentText = commentInput.value.trim();
-    
-    if (!commentText) {
-        showToast("الرجاء كتابة تعليق");
-        return;
-    }
-    
-    try {
-        await addComment(activeCommentsPostId, currentUser.id, commentText);
-        commentInput.value = '';
-        
-        // إعادة تحميل التعليقات
-        const comments = await getComments(activeCommentsPostId);
-        renderComments(comments);
-        
-        showToast("✅ تم إضافة التعليق!");
-    } catch (error) {
-        console.error("Error adding comment:", error);
-        showToast("خطأ في إضافة التعليق");
-    }
-}
-
-async function openCommentsModal(postId) {
-    activeCommentsPostId = postId;
-    
-    try {
-        const comments = await getComments(postId);
-        renderComments(comments);
-        toggleCommentsModal();
-    } catch (error) {
-        console.error("Error loading comments:", error);
-        showToast("خطأ في تحميل التعليقات");
-    }
-}
-
-// ================= إدارة الرسائل =================
-async function sendChatMessage() {
-    if (!currentUser) {
-        showToast("يجب تسجيل الدخول أولاً");
-        return;
-    }
-    
-    const messageInput = document.getElementById('chatMessageInput');
-    const messageText = messageInput.value.trim();
-    
-    if (!messageText) return;
-    
-    try {
-        const receiverId = activeProfileUserId;
-        await sendMessage(currentUser.id, receiverId, messageText);
-        messageInput.value = '';
-        
-        // إعادة تحميل الرسائل
-        loadChatMessages();
-        showToast("✅ تم إرسال الرسالة!");
-    } catch (error) {
-        console.error("Error sending message:", error);
-        showToast("خطأ في إرسال الرسالة");
-    }
-}
-
-async function loadChatMessages() {
-    if (!currentUser || !activeProfileUserId) return;
-    
-    try {
-        getMessages(currentUser.id, activeProfileUserId, (messages) => {
-            renderChatMessages(messages);
-        });
-    } catch (error) {
-        console.error("Error loading messages:", error);
-    }
-}
-
-// ================= إدارة الملف الشخصي =================
-async function saveProfileChanges() {
-    if (!currentUser) return;
-    
-    try {
-        const name = document.getElementById('editProfileNameInput').value.trim();
-        const bio = document.getElementById('editProfileBioInput').value.trim();
-        
-        if (!name) {
-            showToast("الاسم مطلوب");
-            return;
-        }
-        
-        let avatarUrl = currentUser.avatar;
-        if (selectedBase64Avatar) {
-            const avatarFile = base64ToFile(selectedBase64Avatar, 'avatar.jpg');
-            avatarUrl = await uploadProfileImage(currentUser.id, avatarFile);
-        }
-        
-        await updateUserProfile(currentUser.id, {
-            name: name,
-            bio: bio,
-            avatar: avatarUrl
-        });
-        
-        currentUser = { ...currentUser, name, bio, avatar: avatarUrl };
-        showToast("✅ تم تحديث الملف الشخصي!");
-        toggleEditProfileModal();
-        
-    } catch (error) {
-        console.error("Error saving profile:", error);
-        showToast("خطأ في حفظ الملف الشخصي");
-    }
-}
-
-// ================= نظام التحقق بالوجه =================
-async function submitFaceVerification() {
-    if (capturedFaces.length < 2) {
-        showToast('يرجى التقاط صورتين من وجهك!');
-        return;
-    }
-    
-    try {
-        // تحويل الصور إلى ملفات ورفعها
-        const imageFiles = capturedFaces.map((base64, index) => 
-            base64ToFile(base64, `face_${index}.jpg`)
-        );
-        
-        const uploadedUrls = await uploadVerificationImages(currentUser.id, imageFiles);
-        
-        // إرسال طلب التحقق
-        await submitVerificationRequest(currentUser.id, uploadedUrls);
-        
-        showToast('✅ تم إرسال طلب التحقق! سيتم مراجعته قريباً.');
-        closeFaceVerificationModal();
-        
-    } catch (error) {
-        console.error("Error submitting verification:", error);
-        showToast("خطأ في إرسال طلب التحقق");
-    }
-}
-
-// ================= دوال مساعدة =================
-function base64ToFile(base64String, fileName) {
-    const arr = base64String.split(',');
-    const mime = arr[0].match(/:(.*?);/)[1];
-    const bstr = atob(arr[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) {
-        u8arr[n] = bstr.charCodeAt(n);
-    }
-    return new File([u8arr], fileName, { type: mime });
-}
-
-function showToast(message) {
-    // Implementation of toast notification
-    console.log(message);
-    // You can add a visual toast here
-}
-
-// ================= تصدير الدوال =================
-window.simulateLogin = simulateLogin;
-window.logout = logout;
-window.publishNewPost = publishNewPost;
-window.toggleLike = toggleLike;
-window.submitNewComment = submitNewComment;
-window.openCommentsModal = openCommentsModal;
-window.sendChatMessage = sendChatMessage;
-window.saveProfileChanges = saveProfileChanges;
-window.submitFaceVerification = submitFaceVerification;
-window.showView = showView;
-window.toggleSearchBar = toggleSearchBar;
-window.filterPosts = filterPosts;
-window.showProfileView = showProfileView;
-window.showMyProfile = showMyProfile;
-window.handleImageSelection = handleImageSelection;
-window.clearSelectedImage = clearSelectedImage;
-window.toggleCommentsModal = toggleCommentsModal;
-window.openFullPageChat = openFullPageChat;
-window.exitChatView = exitChatView;
-window.handleChatEnter = handleChatEnter;
-window.toggleEditProfileModal = toggleEditProfileModal;
-window.openEditProfileModal = openEditProfileModal;
-window.handleAvatarSelection = handleAvatarSelection;
-window.resetAvatarTimer = resetAvatarTimer;
-window.reportUserAction = reportUserAction;
-window.requestVerification = requestVerification;
-window.viewFullImage = viewFullImage;
-window.openFaceVerificationModal = openFaceVerificationModal;
-window.closeFaceVerificationModal = closeFaceVerificationModal;
-
-// ================= دوال الواجهة =================
-function showView(viewName) {
-    currentActiveView = viewName;
-    // Implementation of view switching
-}
-
-function toggleSearchBar() {
-    // Implementation
-}
-
-function filterPosts() {
-    // Implementation
-}
-
-function showProfileView(userId) {
+// ================= الملف الشخصي =================
+async function showProfileView(userId) {
     activeProfileUserId = userId;
-    // Implementation
+    const user = await getUserProfile(userId);
+    if (!user) return;
+
+    showView('profile');
+    document.getElementById('profileUserAvatar').src = user.avatar;
+    document.getElementById('profileUserName').innerText = user.name;
+    document.getElementById('profileUserBio').innerText = user.bio || "لا توجد نبذة.";
+    
+    const verifiedBadge = document.getElementById('profileUserVerifiedBadge');
+    verifiedBadge.innerHTML = '';
+    if (user.hasGoldBadge) verifiedBadge.innerHTML = '<img src="gold_badge.png" class="w-6 h-6">';
+    else if (user.isVerified) verifiedBadge.innerHTML = '<img src="blue_badge.png" class="w-6 h-6">';
+
+    const userPosts = await getUserPosts(userId);
+    const container = document.getElementById('profileUserPosts');
+    container.innerHTML = userPosts.map(post => createPostCardHTML({...post, user})).join('');
+    lucide.createIcons();
 }
 
 function showMyProfile() {
-    if (currentUser) {
-        showProfileView(currentUser.id);
-    }
+    if (currentUser) showProfileView(currentUser.id);
+}
+
+// ================= دوال مساعدة وإضافية =================
+function showToast(message) {
+    const toast = document.getElementById('toastNotification');
+    const toastMsg = document.getElementById('toastMessage');
+    if (!toast || !toastMsg) return;
+    toastMsg.innerText = message;
+    toast.classList.remove('opacity-0', 'pointer-events-none');
+    toast.classList.add('opacity-100');
+    setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+    }, 3000);
 }
 
 function handleImageSelection(event) {
@@ -425,6 +289,11 @@ function handleImageSelection(event) {
         const reader = new FileReader();
         reader.onload = (e) => {
             selectedBase64Image = e.target.result;
+            const preview = document.getElementById('imagePreview');
+            if (preview) {
+                preview.src = selectedBase64Image;
+                document.getElementById('imagePreviewContainer').classList.remove('hidden');
+            }
         };
         reader.readAsDataURL(file);
     }
@@ -432,189 +301,22 @@ function handleImageSelection(event) {
 
 function clearSelectedImage() {
     selectedBase64Image = null;
+    const container = document.getElementById('imagePreviewContainer');
+    if (container) container.classList.add('hidden');
 }
 
-function toggleCommentsModal() {
-    // Implementation
-}
+// تصدير الدوال للنافذة
+window.simulateLogin = simulateLogin;
+window.logout = logout;
+window.showView = showView;
+window.showMyProfile = showMyProfile;
+window.showProfileView = showProfileView;
+window.publishNewPost = publishNewPost;
+window.toggleLike = toggleLike;
+window.handleImageSelection = handleImageSelection;
+window.clearSelectedImage = clearSelectedImage;
 
-function openFullPageChat(userId) {
-    activeProfileUserId = userId;
-    loadChatMessages();
-}
-
-function exitChatView() {
-    activeProfileUserId = null;
-}
-
-function handleChatEnter(event) {
-    if (event.key === 'Enter') {
-        sendChatMessage();
-    }
-}
-
-function toggleEditProfileModal() {
-    // Implementation
-}
-
-function openEditProfileModal() {
-    toggleEditProfileModal();
-}
-
-function handleAvatarSelection(event) {
-    const file = event.target.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            selectedBase64Avatar = e.target.result;
-        };
-        reader.readAsDataURL(file);
-    }
-}
-
-function resetAvatarTimer() {
-    // Implementation
-}
-
-function reportUserAction() {
-    showToast("تم إرسال التقرير إلى فريق الدعم. شكراً لك!");
-}
-
-function requestVerification() {
-    openFaceVerificationModal();
-}
-
-function viewFullImage(imageUrl) {
-    showToast("عرض الصورة بحجم كامل");
-}
-
-async function openFaceVerificationModal() {
-    const modal = document.getElementById('faceVerificationModal');
-    const innerDiv = modal.querySelector('div');
-    
-    modal.classList.remove('pointer-events-none');
-    modal.classList.add('opacity-100');
-    innerDiv.classList.remove('translate-y-full');
-    innerDiv.classList.add('translate-y-0');
-    
-    capturedFaces = [];
-    await startFaceVerificationCamera();
-}
-
-function closeFaceVerificationModal() {
-    const modal = document.getElementById('faceVerificationModal');
-    const innerDiv = modal.querySelector('div');
-    
-    modal.classList.add('pointer-events-none');
-    modal.classList.remove('opacity-100');
-    innerDiv.classList.remove('translate-y-0');
-    innerDiv.classList.add('translate-y-full');
-    
-    stopFaceVerificationCamera();
-    capturedFaces = [];
-    document.getElementById('capturedFacesContainer').classList.add('hidden');
-    document.getElementById('submitVerificationBtn').disabled = true;
-}
-
-async function startFaceVerificationCamera() {
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
-        });
-        
-        const video = document.getElementById('faceVerificationVideo');
-        video.srcObject = stream;
-        faceVerificationStream = stream;
-        
-        // Load face-api models
-        await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/'),
-            faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/'),
-            faceapi.nets.faceExpressionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/')
-        ]);
-        
-        detectAndCaptureFaces();
-    } catch (error) {
-        console.error('Error accessing camera:', error);
-        showToast('خطأ: لا يمكن الوصول إلى الكاميرا. تأكد من السماح بالوصول.');
-    }
-}
-
-function stopFaceVerificationCamera() {
-    if (faceVerificationStream) {
-        faceVerificationStream.getTracks().forEach(track => track.stop());
-        faceVerificationStream = null;
-    }
-}
-
-async function detectAndCaptureFaces() {
-    const video = document.getElementById('faceVerificationVideo');
-    
-    const detectFace = async () => {
-        if (!video.srcObject) return;
-        
-        try {
-            const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions());
-            
-            if (detection && capturedFaces.length < 2) {
-                const canvas = document.createElement('canvas');
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(video, 0, 0);
-                
-                const faceImage = canvas.toDataURL('image/jpeg');
-                capturedFaces.push(faceImage);
-                
-                updateFaceVerificationUI();
-                
-                await new Promise(resolve => setTimeout(resolve, 1000));
-            }
-        } catch (error) {
-            console.error('Error detecting face:', error);
-        }
-        
-        if (capturedFaces.length < 2 && faceVerificationStream) {
-            requestAnimationFrame(detectFace);
-        }
-    };
-    
-    detectFace();
-}
-
-function updateFaceVerificationUI() {
-    const count = capturedFaces.length;
-    document.getElementById('progressText').innerText = count + '/2';
-    document.getElementById('progressBar').style.width = (count / 2) * 100 + '%';
-    
-    if (count > 0) {
-        document.getElementById('capturedFacesContainer').classList.remove('hidden');
-        if (count >= 1) {
-            document.getElementById('capturedFace1').src = capturedFaces[0];
-        }
-        if (count >= 2) {
-            document.getElementById('capturedFace2').src = capturedFaces[1];
-            document.getElementById('submitVerificationBtn').disabled = false;
-        }
-    }
-}
-
-function renderFeed() {
-    // Implementation of feed rendering
-    console.log("Rendering feed with", posts.length, "posts");
-}
-
-function renderComments(comments) {
-    // Implementation of comments rendering
-    console.log("Rendering", comments.length, "comments");
-}
-
-function renderChatMessages(messages) {
-    // Implementation of chat rendering
-    console.log("Rendering", messages.length, "messages");
-}
-
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', function() {
-    console.log("Firebase integration initialized");
+// تهيئة عند التحميل
+document.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
 });
